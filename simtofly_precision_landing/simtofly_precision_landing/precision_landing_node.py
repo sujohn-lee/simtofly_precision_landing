@@ -8,6 +8,7 @@ import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseStamped, TwistStamped
 from std_msgs.msg import String
+from simtofly_precision_landing_msgs.msg import LandingGuidance
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.duration import Duration
 from rclpy.node import Node
@@ -74,6 +75,10 @@ class PrecisionLandingNode(Node):
             "target_track_pose_topic": "/simtofly/target_tracking/pose",
             "target_track_velocity_topic": "/simtofly/target_tracking/velocity",
             "target_track_status_topic": "/simtofly/target_tracking/status",
+            "landing_guidance_topic": "/simtofly/landing_guidance",
+            "guidance_update_period_sec": 0.02,
+            "guidance_max_measurement_age_sec": 0.15,
+            "guidance_future_stamp_tolerance_sec": 0.03,
         }
         for name, value in defaults.items():
             self.declare_parameter(name, value)
@@ -106,6 +111,8 @@ class PrecisionLandingNode(Node):
             TwistStamped, str(p("target_track_velocity_topic")), 10)
         self.target_track_status_pub = self.create_publisher(
             String, str(p("target_track_status_topic")), 10)
+        self.landing_guidance_pub = self.create_publisher(
+            LandingGuidance, str(p("landing_guidance_topic")), 10)
         self.pose_estimator = ArucoPoseEstimator(
             marker_length_m=float(p("marker_length_m")),
             max_reprojection_error_px=float(p("max_reprojection_error_px")),
@@ -147,6 +154,8 @@ class PrecisionLandingNode(Node):
         self.clock_sub = self.create_subscription(Clock, "/clock", self.on_clock, qos_profile_sensor_data)
         self.processing_timer = self.create_timer(0.01, self.process_pending)
         self.diagnostics_timer = self.create_timer(float(p("diagnostics_period_sec")), self.report_diagnostics)
+        self.guidance_timer = self.create_timer(
+            float(p("guidance_update_period_sec")), self.publish_landing_guidance)
         self.add_on_set_parameters_callback(self.on_parameters_changed)
         self.get_logger().info("Precision landing perception initialized; LandingTarget publication remains disabled.")
 
@@ -458,10 +467,36 @@ class PrecisionLandingNode(Node):
         msg.data = self.target_tracker.status.value
         self.target_track_status_pub.publish(msg)
 
+    def publish_landing_guidance(self):
+        """Publish one atomic, freshness-checked guidance sample at a fixed rate."""
+        from .landing_guidance_interface import evaluate_guidance, status_to_code
+
+        now_ns = self.now_ns()
+        estimate = self.target_tracker.check_timeout(now_ns) if self.target_tracking_enabled else None
+        snapshot = evaluate_guidance(
+            estimate=estimate,
+            status=self.target_tracker.status,
+            now_ns=now_ns,
+            frame_id=self.target_frame,
+            max_age_sec=float(self.get_parameter("guidance_max_measurement_age_sec").value),
+            future_tolerance_sec=float(self.get_parameter("guidance_future_stamp_tolerance_sec").value),
+            enabled=self.target_tracking_enabled,
+        )
+        msg = LandingGuidance()
+        if snapshot.measurement_stamp_ns > 0:
+            msg.header.stamp.sec = int(snapshot.measurement_stamp_ns // 1_000_000_000)
+            msg.header.stamp.nanosec = int(snapshot.measurement_stamp_ns % 1_000_000_000)
+        msg.header.frame_id = snapshot.frame_id
+        msg.valid = snapshot.valid
+        msg.tracking_status = status_to_code(snapshot.tracking_status)
+        msg.measurement_age_sec = float(snapshot.measurement_age_sec)
+        msg.target_position.x, msg.target_position.y, msg.target_position.z = snapshot.position
+        msg.target_velocity.x, msg.target_velocity.y, msg.target_velocity.z = snapshot.velocity
+        msg.rejection_reason = snapshot.rejection_reason
+        self.landing_guidance_pub.publish(msg)
+        self.publish_target_track_status()
+
     def report_diagnostics(self):
-        if self.target_tracking_enabled:
-            self.target_tracker.check_timeout(self.now_ns())
-            self.publish_target_track_status()
         queue_text = (f"image_q={len(self.synchronizer.images)} "
                       f"camera_info_q={len(self.synchronizer.camera_infos)} "
                       f"tf_pending_q={len(self.tf_pending_queue)}")

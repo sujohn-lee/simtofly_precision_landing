@@ -50,6 +50,12 @@ simtofly_precision_landing:
     target_track_velocity_topic: "/simtofly/target_tracking/velocity"
     target_track_status_topic: "/simtofly/target_tracking/status"
 
+    # v0.3.3 atomic guidance interface; freshness uses the ROS simulation clock.
+    landing_guidance_topic: "/simtofly/landing_guidance"
+    guidance_update_period_sec: 0.02
+    guidance_max_measurement_age_sec: 0.15
+    guidance_future_stamp_tolerance_sec: 0.03
+
     diagnostics_period_sec: 2.0
 
 simtofly_gimbal_joint_state_adapter:

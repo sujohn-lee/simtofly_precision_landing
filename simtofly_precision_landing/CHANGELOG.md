@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.3
+- Add an atomic LandingGuidance ROS 2 message and publisher.
+- Preserve the original measurement timestamp and calculate age from the ROS simulation clock.
+- Decouple tracker timeout checks from the slow diagnostics timer with a 50 Hz guidance timer.
+- Reject uninitialized, non-TRACKING, stale, future-dated, non-finite, disabled, and frameless guidance samples.
+- Keep the legacy target tracking topics for compatibility; keep MAVROS LandingTarget publication disabled.
+
+# Changelog
+
 ## 0.3.2
 
 - Aligned the marker-length default to 0.50 m in the node, estimator, and YAML configuration, matching the SIMTOFLY landing-pad calibration established during v0.3.1 integration.
