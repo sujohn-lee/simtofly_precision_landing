@@ -1,0 +1,62 @@
+simtofly_precision_landing:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: "/world/iris_runway/model/iris_with_gimbal/model/gimbal/link/pitch_link/sensor/camera/image"
+    camera_info_topic: "/world/iris_runway/model/iris_with_gimbal/model/gimbal/link/pitch_link/sensor/camera/camera_info"
+    gimbal_joint_states_topic: "/joint_states"
+    expected_image_frame_id: "pitch_link"
+    debug_image_topic: "/simtofly/debug/annotated_image"
+    publish_debug_image: true
+
+    use_optical_flow: true
+    image_queue_size: 10
+    camera_info_queue_size: 20
+    camera_info_max_delta_sec: 0.05
+    max_image_age_sec: 0.50
+    future_stamp_tolerance_sec: 0.03
+    unmatched_image_timeout_sec: 0.20
+    max_images_per_cycle: 3
+
+    gimbal_joint_names: ["gimbal_yaw_joint", "gimbal_roll_joint", "gimbal_pitch_joint"]
+    gimbal_max_bracket_sec: 0.08
+    gimbal_history_sec: 2.0
+    gimbal_max_samples: 500
+
+    marker_length_m: 0.50
+    max_reprojection_error_px: 3.0
+    min_marker_distance_m: 0.05
+    max_marker_distance_m: 30.0
+    safety_max_measurement_age_sec: 0.15
+    safety_max_flow_anchor_age_sec: 0.20
+
+    camera_optical_frame: "camera_optical_frame"
+    target_frame: "base_link"
+    tf_wait_timeout_sec: 0.20
+    tf_pending_queue_size: 20
+
+    landing_target_publish_enabled: false
+    landing_target_topic: "/mavros/landing_target/raw"
+    landing_target_num: 0
+    landing_target_frame: 12
+
+    # v0.3.2 timestamp-aware target tracking (filtered state in target_frame)
+    target_tracking_enabled: true
+    target_track_alpha: 0.65
+    target_track_beta: 0.12
+    target_track_max_innovation_m: 1.0
+    target_track_max_gap_sec: 0.50
+    target_track_loss_timeout_sec: 0.35
+    target_track_pose_topic: "/simtofly/target_tracking/pose"
+    target_track_velocity_topic: "/simtofly/target_tracking/velocity"
+    target_track_status_topic: "/simtofly/target_tracking/status"
+
+    diagnostics_period_sec: 2.0
+
+simtofly_gimbal_joint_state_adapter:
+  ros__parameters:
+    use_sim_time: true
+    input_topic: "/world/iris_runway/model/iris_with_gimbal/model/gimbal/joint_state"
+    output_topic: "/joint_states"
+    input_names: ["yaw_joint", "roll_joint", "pitch_joint"]
+    output_names: ["gimbal_yaw_joint", "gimbal_roll_joint", "gimbal_pitch_joint"]
+    queue_depth: 50
